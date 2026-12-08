@@ -75,6 +75,7 @@ main{padding:6px 12px 48px}
 .opts{display:grid;gap:10px;margin-top:16px}
 .opt{text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:13px 14px;cursor:pointer;font-size:1.05rem}
 .opt.term-opt{font-family:"Fraunces",Georgia,serif;font-weight:500}
+.opt .oen{display:block;font-size:.88rem;color:var(--muted);margin-top:2px;font-weight:400}
 .opt.right{border-color:var(--ok);background:var(--ok-bg)}
 .opt.wrong{border-color:var(--red);background:var(--bad-bg)}
 .field{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);font-size:1.15rem;font-family:"Fraunces",Georgia,serif}
@@ -143,6 +144,7 @@ textarea.text{min-height:110px;resize:vertical;font-size:.88rem}
 .skw{display:inline-block;margin-right:.55em;white-space:nowrap}
 .sk{display:inline-block;border-bottom:4px solid var(--accent);border-radius:2px;padding:0 1px;margin-right:6px}
 .skw .sk:last-child{margin-right:0}
+.masked .sk{color:transparent;user-select:none;-webkit-user-select:none}
 .skinfo{color:var(--muted);font-size:.9rem;margin:2px 0 0}
 .wdots{display:flex;gap:8px;margin-top:12px}
 .wdots i{width:12px;height:12px;border-radius:50%;background:var(--line)}
@@ -542,13 +544,15 @@ function renderWrite(s,task,stage){
   const w=WORDS[ids[wp.i]], pct=Math.round((wp.i*3+wp.n)/(ids.length*3)*100);
   stage.innerHTML=`<div class="count">✍️ 练习生字：第 ${wp.i+1} 个，共 ${ids.length} 个</div><div class="progress"><span style="width:${pct}%"></span></div>
     <article class="card"><div class="card-top"><span>${CH[w.ch].label}</span><span class="kind">抄写 第 ${wp.n+1} 遍 / 共 3 遍</span></div>
-    <div class="card-body"><p class="zh">${esc(w.z)}</p><p class="term">${sukuHTML(w.t)}</p>${w.a&&w.a.length>1?'<p class="small muted">（写出其中任何一个都算对）</p>':''}<div class="row mt">${speakBtn(w.t)}</div>
+    <div class="card-body"><p class="zh">${esc(w.z)}</p><p class="term masked" id="wterm" aria-label="已隐藏">${sukuHTML(w.t)}</p>${w.a&&w.a.length>1?'<p class="small muted">（写出其中任何一个都算对）</p>':''}<div class="row mt">${speakBtn(w.t)}<button class="speak" id="wshow" type="button">👁 显示</button></div>
       <input id="wi" class="field mt" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="照着上面的词写一遍">
       <div id="wfb" aria-live="polite"></div>
       <div class="wdots" aria-hidden="true">${[0,1,2].map(k=>`<i class="${k<wp.n?'on':''}"></i>`).join('')}</div>
       <div class="row mt"><button class="btn" id="wok">检查</button></div></div></article>
     <div class="row mt" style="justify-content:flex-end"><button class="linkbtn" id="wback">← 返回翻卡</button></div>`;
   const inp=$('#wi');
+  const setMask=on=>{const t=$('#wterm'),b=$('#wshow');if(!t||!b)return;t.classList.toggle('masked',on);t.setAttribute('aria-label',on?'已隐藏':'');b.textContent=on?'👁 显示':'🙈 隐藏'};
+  $('#wshow').onclick=()=>{setMask(!$('#wterm').classList.contains('masked'));inp.focus()};
   const check=()=>{
     if(inp.disabled)return;
     const v=inp.value;if(!v.trim())return;
@@ -557,7 +561,7 @@ function renderWrite(s,task,stage){
       wp.n++;if(wp.n>=3){wp.n=0;wp.i++}persist();
       setTimeout(()=>renderWrite(s,task,stage),500);
     }else{
-      inp.classList.add('wrong');$('#wfb').innerHTML='<div class="feedback bad">拼法不太对，对照上面的词，再写一次。</div>';inp.focus();inp.select();
+      inp.classList.add('wrong');setMask(false);$('#wfb').innerHTML='<div class="feedback bad">拼法不太对，对照上面的词，再写一次。</div>';inp.focus();inp.select();
     }
   };
   $('#wok').onclick=check;
@@ -566,6 +570,7 @@ function renderWrite(s,task,stage){
   $('#wback').onclick=()=>{wp.on=false;persist();renderCards(s,task,stage)};
   inp.focus();
 }
+const enOne=w=>(w.e||'').split(/[,;（(]/)[0].trim();
 function renderTask(){
   const s=PR||S.session, task=s.tasks[s.i], stage=$('#stage');
   if(task.k==='cards')return renderCards(s,task,stage);
@@ -581,7 +586,7 @@ function renderTask(){
     const isZh=task.k==='zh';
     body=isZh?`<p class="ask">这个词是什么意思？</p><p class="term">${esc(w.t)}</p><div class="row">${speakBtn(w.t)}</div>`
              :`<p class="ask">选出正确的马来文</p><p class="zh big">${esc(w.z)}</p>${w.e?`<p class="en">${esc(w.e)}</p>`:''}`;
-    body+=`<div class="opts">${task.opts.map(o=>`<button class="opt ${isZh?'':'term-opt'}" data-o="${o}">${esc(isZh?WORDS[o].z:WORDS[o].t)}</button>`).join('')}</div><div id="fb"></div>`;
+    body+=`<div class="opts">${task.opts.map(o=>`<button class="opt ${isZh?'':'term-opt'}" data-o="${o}">${isZh?`<span class="oz">${esc(WORDS[o].z)}</span>${enOne(WORDS[o])?`<span class="oen">${esc(enOne(WORDS[o]))}</span>`:''}`:esc(WORDS[o].t)}</button>`).join('')}</div><div id="fb"></div>`;
   }else{
     ui={phase:'ask',hint:0};
     body=`<p class="ask">听写：拼出这个词的马来文${w.a&&w.a.length>1?'（写出其中任何一个都算对）':''}</p><p class="zh big">${esc(w.z)}</p>${w.e?`<p class="en">${esc(w.e)}</p>`:''}
@@ -602,7 +607,7 @@ function renderTask(){
   if(task.k==='intro'){$('#nx').onclick=()=>advance(true);return}
   if(task.k==='zh'||task.k==='term'){
     stage.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
-      const ok=+b.dataset.o===w.id;logRes(w.id,'q',ok?1:0,b.textContent);
+      const ok=+b.dataset.o===w.id;logRes(w.id,'q',ok?1:0,(b.querySelector('.oz')||b).textContent);
       stage.querySelectorAll('.opt').forEach(x=>{x.disabled=true;if(+x.dataset.o===w.id)x.classList.add('right')});
       if(ok){bumpCombo();setTimeout(()=>advance(true),650)}
       else{breakCombo();b.classList.add('wrong');$('#fb').innerHTML=`<div class="feedback bad"><span class="term">${esc(w.t)}</span>${esc(w.z)}</div><button class="btn mt" id="nx">继续</button>`;$('#nx').onclick=()=>advance(false);$('#nx').focus()}
